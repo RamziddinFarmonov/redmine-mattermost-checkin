@@ -1,0 +1,69 @@
+services:
+  redmine-db:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: redmine
+      MYSQL_USER: redmine
+      MYSQL_PASSWORD: redminepass
+    volumes:
+      - redmine-db-data:/var/lib/mysql
+
+  redmine:
+    image: redmine:5
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      REDMINE_DB_MYSQL: redmine-db
+      REDMINE_DB_DATABASE: redmine
+      REDMINE_DB_USERNAME: redmine
+      REDMINE_DB_PASSWORD: redminepass
+    depends_on:
+      - redmine-db
+    volumes:
+      - redmine-data:/usr/src/redmine/files
+
+  mattermost-db:
+    image: postgres:14
+    restart: always
+    environment:
+      POSTGRES_USER: mmuser
+      POSTGRES_PASSWORD: mmpass
+      POSTGRES_DB: mattermost
+    volumes:
+      - mattermost-db-data:/var/lib/postgresql/data
+
+  mattermost:
+    image: mattermost/mattermost-team-edition:latest
+    restart: always
+    ports:
+      - "8065:8065"
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: "postgres://mmuser:mmpass@mattermost-db:5432/mattermost?sslmode=disable"
+    depends_on:
+      - mattermost-db
+    volumes:
+      - mattermost-data:/mattermost/data
+
+  n8n:
+    image: n8nio/n8n:latest
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"   # Code node'lar $env'ni o'qishi uchun kerak
+      MATTERMOST_WEBHOOK_ENGINEERING: ${MATTERMOST_WEBHOOK_ENGINEERING}
+      # keyinchalik yangi department qo'shsangiz, shu yerga qo'shasiz:
+      # MATTERMOST_WEBHOOK_SALES: "http://mattermost:8065/hooks/xxxxx"
+    volumes:
+      - n8n-data:/home/node/.n8n
+
+volumes:
+  redmine-db-data:
+  redmine-data:
+  mattermost-data:
+  mattermost-db-data:
+  n8n-data:
